@@ -1,22 +1,20 @@
 import streamlit as st
 from groq import Groq
 from google import genai
+from duckduckgo_search import DDGS
 import edge_tts
 import asyncio
-import io
 import json
 import re
 import requests
 
-# 1. Page Configuration (Works on Mobile & Laptop)
 st.set_page_config(
-    page_title="F.R.I.D.A.Y. | Smart Home AI OS",
+    page_title="F.R.I.D.A.Y. OS | Universal AI",
     page_icon="💠",
     layout="centered",
     initial_sidebar_state="collapsed"
 )
 
-# 2. Futuristic Holographic HUD CSS Design
 st.markdown("""
 <style>
     @import url('https://googleapis.com');
@@ -32,18 +30,18 @@ st.markdown("""
     }
 
     .hud-header {
-        background: linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(15, 23, 42, 0.85) 100%);
-        border: 1px solid rgba(34, 211, 238, 0.45);
+        background: linear-gradient(135deg, rgba(6, 182, 212, 0.18) 0%, rgba(15, 23, 42, 0.9) 100%);
+        border: 1px solid rgba(34, 211, 238, 0.5);
         border-radius: 20px;
-        padding: 22px 18px;
+        padding: 20px 16px;
         text-align: center;
-        margin-bottom: 18px;
-        box-shadow: 0 0 28px rgba(6, 182, 212, 0.22);
+        margin-bottom: 16px;
+        box-shadow: 0 0 28px rgba(6, 182, 212, 0.25);
     }
     .hud-title {
         font-family: 'Orbitron', sans-serif;
-        font-size: 2rem;
-        font-weight: 900;
+        font-size: 1.9rem;
+        font-weight: 800;
         letter-spacing: 3px;
         color: #22d3ee;
         text-shadow: 0 0 14px rgba(34, 211, 238, 0.65);
@@ -51,36 +49,36 @@ st.markdown("""
     }
     .hud-sub {
         color: #94a3b8;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
         letter-spacing: 1px;
-        margin-top: 6px;
+        margin-top: 5px;
     }
 
     .device-card {
-        background: rgba(15, 23, 42, 0.8);
+        background: rgba(15, 23, 42, 0.85);
         border: 1px solid rgba(56, 189, 248, 0.25);
-        border-radius: 14px;
-        padding: 12px 10px;
+        border-radius: 12px;
+        padding: 10px 8px;
         text-align: center;
         margin-bottom: 8px;
     }
     .device-on {
         border-color: #22d3ee;
-        box-shadow: 0 0 15px rgba(34, 211, 238, 0.25);
+        box-shadow: 0 0 14px rgba(34, 211, 238, 0.3);
     }
     .dev-name {
-        font-size: 0.82rem;
+        font-size: 0.8rem;
         font-weight: 600;
         color: #cbd5e1;
     }
     .dev-status-on {
-        font-size: 0.78rem;
+        font-size: 0.75rem;
         font-weight: 700;
         color: #22d3ee;
         margin-top: 3px;
     }
     .dev-status-off {
-        font-size: 0.78rem;
+        font-size: 0.75rem;
         font-weight: 600;
         color: #64748b;
         margin-top: 3px;
@@ -88,7 +86,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# 3. Initialize AI Clients & Smart Home State
 groq_client = Groq(api_key=st.secrets["GROQ_API_KEY"])
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
@@ -102,14 +99,16 @@ if "devices" not in st.session_state:
         "Desk Setup": False
     }
 
+if "tasks" not in st.session_state:
+    st.session_state.tasks = []
+
 if "messages" not in st.session_state:
     st.session_state.messages = [
-        {"role": "assistant", "content": "All home systems online. How may I assist you today, Boss?"}
+        {"role": "assistant", "content": "All systems online, Boss. Ask me anything, give me a task, or command any house device."}
     ]
 
-# 4. Natural Neural Female Voice Generator
 async def generate_female_voice(text, voice_choice):
-    clean_text = re.sub(r"[*#`_]", "", text)[:350]
+    clean_text = re.sub(r"[*#`_]", "", text)[:380]
     communicate = edge_tts.Communicate(clean_text, voice_choice)
     audio_bytes = b""
     async for chunk in communicate.stream():
@@ -117,63 +116,79 @@ async def generate_female_voice(text, voice_choice):
             audio_bytes += chunk["data"]
     return audio_bytes
 
-# 5. Smart Home Webhook Trigger (Connects to IFTTT / Home Assistant)
+def search_live_web(query):
+    try:
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=3))
+            if results:
+                return "\n".join([f"- {r['title']}: {r['body']}" for r in results])
+    except Exception:
+        pass
+    return ""
+
 def trigger_real_hardware(device_name, new_state):
-    """Triggers a real smart plug/bulb webhook if configured in Streamlit Secrets."""
     webhook_base = st.secrets.get("SMART_HOME_WEBHOOK", "")
     if webhook_base:
         try:
-            event_slug = f"{device_name.lower().replace(' ', '_')}_{'on' if new_state else 'off'}"
-            requests.post(f"{webhook_base}/{event_slug}", timeout=3)
+            slug = f"{device_name.lower().replace(' ', '_')}_{'on' if new_state else 'off'}"
+            requests.post(f"{webhook_base}/{slug}", timeout=3)
         except Exception:
             pass
 
-# 6. HUD Header & Live Smart Home Device Grid
 st.markdown("""
 <div class="hud-header">
     <div class="hud-title">💠 F.R.I.D.A.Y. OS</div>
-    <div class="hud-sub">NEURAL VOICE ASSISTANT & SMART HOME COMMAND CENTER</div>
+    <div class="hud-sub">UNIVERSAL AI ASSISTANT • LIVE WEB • SMART HOME • TASKS</div>
 </div>
 """, unsafe_allow_html=True)
 
-with st.expander("🏠 Live House Devices Status (Tap to View / Toggle)", expanded=True):
-    d_cols = st.columns(3)
-    device_names = list(st.session_state.devices.keys())
-    for idx, dev in enumerate(device_names):
-        is_on = st.session_state.devices[dev]
-        with d_cols[idx % 3]:
-            card_class = "device-card device-on" if is_on else "device-card"
-            status_html = '<div class="dev-status-on">● ONLINE</div>' if is_on else '<div class="dev-status-off">○ STANDBY</div>'
-            st.markdown(f'<div class="{card_class}"><div class="dev-name">{dev}</div>{status_html}</div>', unsafe_allow_html=True)
+col_panel1, col_panel2 = st.columns(2)
 
-# 7. Mobile-Friendly Top Controls
+with col_panel1:
+    with st.expander("🏠 House Devices", expanded=True):
+        d_cols = st.columns(2)
+        for idx, (dev, is_on) in enumerate(st.session_state.devices.items()):
+            with d_cols[idx % 2]:
+                c_cls = "device-card device-on" if is_on else "device-card"
+                s_html = '<div class="dev-status-on">● ON</div>' if is_on else '<div class="dev-status-off">○ OFF</div>'
+                st.markdown(f'<div class="{c_cls}"><div class="dev-name">{dev}</div>{s_html}</div>', unsafe_allow_html=True)
+
+with col_panel2:
+    with st.expander(f"📋 Active Tasks ({len(st.session_state.tasks)})", expanded=True):
+        if st.session_state.tasks:
+            for t in st.session_state.tasks:
+                st.write(f"✅ {t}")
+            if st.button("Clear Tasks", use_container_width=True):
+                st.session_state.tasks = []
+                st.rerun()
+        else:
+            st.caption("No tasks yet. Tell F.R.I.D.A.Y. to add a task or reminder!")
+
 c1, c2, c3 = st.columns([1.2, 1.3, 0.8])
 voice_enabled = c1.toggle("🔊 Female Voice", value=True)
 voice_accent = c2.selectbox(
-    "Voice Style",
+    "Voice",
     ["en-GB-SoniaNeural", "en-IN-NeerjaNeural", "en-US-AriaNeural"],
     format_func=lambda x: {"en-GB-SoniaNeural": "🇬🇧 British (Friday)", "en-IN-NeerjaNeural": "🇮🇳 Indian Female", "en-US-AriaNeural": "🇺🇸 US Female"}[x],
     label_visibility="collapsed"
 )
 if c3.button("🗑️ Reset", use_container_width=True):
-    st.session_state.messages = [{"role": "assistant", "content": "Memory cleared. Ready for your orders."}]
+    st.session_state.messages = [{"role": "assistant", "content": "Memory cleared. Ready for your next order, Boss."}]
     st.rerun()
 
-# 8. Display Chat History
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# 9. Voice Microphone + Text Command Input
-audio_clip = st.audio_input("🎙️ Give Voice Order")
-text_cmd = st.chat_input("Order F.R.I.D.A.Y. (e.g., 'Turn on Bedroom AC and Desk Setup')...")
+audio_clip = st.audio_input("🎙️ Speak Order")
+text_cmd = st.chat_input("Ask anything, add a task, or control devices...")
 user_order = None
 
 if audio_clip is not None:
     raw_audio = audio_clip.getvalue()
     if st.session_state.get("last_clip") != raw_audio:
         st.session_state.last_clip = raw_audio
-        with st.spinner("Decoding voice command..."):
+        with st.spinner("Decoding voice..."):
             try:
                 transcript = groq_client.audio.transcriptions.create(
                     file=("order.wav", raw_audio),
@@ -186,28 +201,44 @@ if audio_clip is not None:
 if text_cmd:
     user_order = text_cmd
 
-# 10. AI Brain + Smart Device Execution Engine
-def process_order(order_text):
+def execute_universal_order(order_text):
+    web_context = ""
+    live_keywords = ["weather", "news", "today", "price", "score", "latest", "current", "live", "who won", "search"]
+    if any(k in order_text.lower() for k in live_keywords):
+        web_results = search_live_web(order_text)
+        if web_results:
+            web_context = f"\nLive Web Search Results:\n{web_results}\n"
+
     devices_list = list(st.session_state.devices.keys())
-    system_instruction = f"""
-You are F.R.I.D.A.Y., an intelligent, loyal female AI home assistant (like Tony Stark's AI).
-Current house devices: {json.dumps(st.session_state.devices)}
+    history_str = "\n".join([f"{m['role'].upper()}: {m['content']}" for m in st.session_state.messages[-6:]])
 
-If the user orders you to turn ON/OFF/LOCK/UNLOCK any of these exact devices {devices_list} (or "all devices"), output a JSON block at the VERY END of your reply in this exact format:
-<ACTIONS>{{"Device Name": true}}</ACTIONS>
-(Use true for ON/LOCKED, false for OFF/UNLOCKED).
+    system_prompt = f"""
+You are F.R.I.D.A.Y., an advanced, loyal, all-purpose female personal AI assistant (like Tony Stark's AI).
+You can do ANYTHING the user asks: answer general knowledge/coding/math/life questions, write emails/messages, search live info, manage tasks, AND control smart home devices.
+Address the user respectfully as Boss. Keep answers helpful, sharp, and concise (unless they ask for detailed code or writing).
 
-Keep your spoken reply crisp, polite, and futuristic (2–3 sentences max). Address the user as Boss.
+Current House Devices: {json.dumps(st.session_state.devices)}
+Current Task List: {json.dumps(st.session_state.tasks)}
+{web_context}
+
+SPECIAL COMMAND MARKERS (Include ONLY at the very end if triggered):
+1. If user orders to turn ON/OFF/LOCK/UNLOCK any of {devices_list} (or "all devices"), append:
+===ACTIONS==={{"Device Name": true}}===ENDACTIONS===
+2. If user asks to add a task, reminder, or to-do item, append:
+===TASK===Task description here===ENDTASK===
+
+Recent Conversation:
+{history_str}
+
+User's New Order: {order_text}
 """
-    prompt = f"{system_instruction}\n\nUser Order: {order_text}"
 
-    # Try active Groq models first -> Gemini fallback
     try:
         all_models = [m.id for m in groq_client.models.list().data]
         chat_models = [m for m in all_models if not any(b in m.lower() for b in ["whisper", "guard", "tts", "embed", "vision"])]
         for gm in chat_models:
             try:
-                res = groq_client.chat.completions.create(messages=[{"role": "user", "content": prompt}], model=gm)
+                res = groq_client.chat.completions.create(messages=[{"role": "user", "content": system_prompt}], model=gm)
                 return res.choices[0].message.content
             except Exception:
                 continue
@@ -216,12 +247,12 @@ Keep your spoken reply crisp, polite, and futuristic (2–3 sentences max). Addr
 
     for gem in ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"]:
         try:
-            res = gemini_client.models.generate_content(model=gem, contents=prompt)
+            res = gemini_client.models.generate_content(model=gem, contents=system_prompt)
             return res.text
         except Exception:
             continue
 
-    return "I am experiencing a temporary network delay, Boss. Please repeat your order."
+    return "My servers are briefly congested, Boss. Please repeat your order in a moment."
 
 if user_order:
     st.session_state.messages.append({"role": "user", "content": user_order})
@@ -229,13 +260,11 @@ if user_order:
         st.markdown(user_order)
 
     with st.chat_message("assistant"):
-        with st.spinner("Executing order..."):
-            raw_reply = process_order(user_order)
+        with st.spinner("Processing order..."):
+            raw_reply = execute_universal_order(user_order)
+            needs_rerun = False
 
-            # Parse & Execute Any Smart Home Device Actions
-            action_match = re.search(r"<ACTIONS>(.*?)</ACTIONS>", raw_reply, re.DOTALL)
-            clean_reply = re.sub(r"<ACTIONS>.*?</ACTIONS>", "", raw_reply, flags=re.DOTALL).strip()
-
+            action_match = re.search(r"===ACTIONS===(.*?)===ENDACTIONS===", raw_reply, re.DOTALL)
             if action_match:
                 try:
                     updates = json.loads(action_match.group(1))
@@ -243,21 +272,10 @@ if user_order:
                         if dev_name in st.session_state.devices:
                             st.session_state.devices[dev_name] = bool(state)
                             trigger_real_hardware(dev_name, bool(state))
+                            needs_rerun = True
                 except Exception:
                     pass
 
-            st.markdown(clean_reply)
-            st.session_state.messages.append({"role": "assistant", "content": clean_reply})
-
-            # Generate & Autoplay Neural Female Voice
-            if voice_enabled:
-                try:
-                    mp3_bytes = asyncio.run(generate_female_voice(clean_reply, voice_accent))
-                    if mp3_bytes:
-                        st.audio(mp3_bytes, format="audio/mp3", autoplay=True)
-                except Exception:
-                    pass
-
-            # Refresh HUD device cards if a device state changed
-            if action_match:
-                st.rerun()
+            task_match = re.search(r"===TASK===(.*?)===ENDTASK===", raw_reply, re.DOTALL)
+            if task_match:
+                new_task = task_match.group(1).strip()
